@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=0a9ceeb973260c262ba7110b309e7b05be2ee4b8f81773bc87898a7431ee0dc3 -->
+<!-- phil-dev source-sha256=1283fcf1ed3c4d9592519498ef0eb035aad38f28c93b957209475660399e2111 -->
 # Rapports
 
 ## Une définition
@@ -119,6 +119,7 @@ son identifiant.
 |---|---|
 | Un échec du bundle : la tâche disparue, un rapport, un format ou une livraison inconnus, trop de lignes, une ligne mal formée | `UnrecoverableMessageHandlingException` : jamais de nouvelle tentative ; la tâche est oubliée avec ses destinataires. |
 | Une livraison qui échoue : un serveur de courriel injoignable | Nouvelle tentative par Messenger ; le fichier de la tentative est retiré, la tâche reste. |
+| Un transport de Mailer qui a dépassé la limite de son propre limiteur de débit, le `rate_limiter` d'un transport de Mailer : le plafond du compte chez le fournisseur, partagé par tous les paquets qui envoient par lui | `RecoverableMessageHandlingException` avec le délai du limiteur : nouvelle tentative par Messenger dès que le limiteur le permet, quelle que soit sa stratégie de nouvelle tentative ; le fichier de la tentative est retiré, la tâche reste. |
 | Un export qui ne peut pas être écrit : le fichier non créé, ou son flux non vidé et fermé, comme sur un disque plein | `ExportFailed`, nouvelle tentative par Messenger ; le fichier tronqué est retiré, la tâche reste. |
 
 Le magasin `directory` garde chaque tâche sous forme de fichier JSON et chaque export sous forme de fichier, nommés par
@@ -139,6 +140,33 @@ moment et la met en file d'attente.
 ```sh
 bin/console messenger:consume scheduler_phil_reporting async
 ```
+
+### L'état de la planification
+
+Le bundle ajoute en tête `stateful: true` et `process_only_last_missed_run: true` à
+`scheduler.schedules.phil_reporting`. La planification garde sa dernière exécution dans le pool `cache.scheduler`, bâti
+sur `cache.app`, pour qu'un *worker* qui redémarre reprenne où le précédent s'est arrêté, et, quand le service
+`lock.factory` existe, elle tourne sous le verrou `scheduler_phil_reporting`, dans un seul *worker* à la fois. Après un
+arrêt, un rapport manqué entre-temps est exporté et livré une fois plutôt qu'une fois par exécution manquée : chaque
+exécution lit les données telles qu'elles sont quand elle tourne, et une deuxième livrerait encore le même rapport.
+
+Les options de l'application passent par-dessus celles-ci, par exemple :
+
+```yaml
+# config/packages/scheduler.yaml
+scheduler:
+    schedules:
+        phil_reporting:
+            cache_pool: cache.shared        # a pool every host reads
+            lock_factory: app.lock_factory  # a lock store every host shares
+```
+
+`stateful: false`, sans `lock_factory`, retire l'état et le verrou. `cache.app` garde ses éléments sur le système de
+fichiers par défaut, et `lock.factory` prend le magasin que l'application donne au composant Lock, comme `LOCK_DSN` dans
+la recette de Symfony : quand les *workers* de la planification tournent sur plusieurs hôtes, donnez-leur un pool et un
+magasin de verrous partagés, comme Redis ou une base de données, sinon chaque hôte garde son propre état et son propre
+verrou. Un verrou empêche seulement deux *workers* d'envoyer la même exécution : un message que Messenger livre de
+nouveau après un échec atteint quand même le *handler* une deuxième fois.
 
 ## Les livraisons
 

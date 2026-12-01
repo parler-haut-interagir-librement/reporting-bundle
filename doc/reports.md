@@ -116,6 +116,7 @@ leaves its file in the export store, for the application to hand out by its iden
 |---|---|
 | A failure of the bundle: the job gone, an unknown report, format or delivery, too many rows, a row out of shape | `UnrecoverableMessageHandlingException`: never retried; the job is forgotten with its recipients. |
 | A delivery that fails: a mail server out of reach | Retried by Messenger; the file of the attempt is removed, the job stays. |
+| A Mailer transport past the limit of its own rate limiter, the `rate_limiter` of a Mailer transport: the ceiling of the provider account, shared by every package that sends through it | `RecoverableMessageHandlingException` with the limiter's delay: retried by Messenger once the limiter allows it, whatever its retry strategy; the file of the attempt is removed, the job stays. |
 | An export that cannot be written: the file not created, or its stream not flushed and closed, as on a full disk | `ExportFailed`, retried by Messenger; the file cut short is removed, the job stays. |
 
 The `directory` store keeps each job as a JSON file and each export as a file, named by 32 random hexadecimal digits,
@@ -135,6 +136,32 @@ it.
 ```sh
 bin/console messenger:consume scheduler_phil_reporting async
 ```
+
+### The state of the schedule
+
+The bundle prepends `stateful: true` and `process_only_last_missed_run: true` to `scheduler.schedules.phil_reporting`.
+The schedule keeps its last run in the pool `cache.scheduler`, built on `cache.app`, so that a worker that restarts
+resumes where the last one stopped, and, when the service `lock.factory` exists, it runs under the lock
+`scheduler_phil_reporting`, in one worker at a time. After a stop, a report missed meanwhile is exported and delivered
+once rather than once per missed run: each run reads the data as they stand when it runs, and a second run would deliver
+the same report again.
+
+The application's own options pass over these ones, for instance:
+
+```yaml
+# config/packages/scheduler.yaml
+scheduler:
+    schedules:
+        phil_reporting:
+            cache_pool: cache.shared        # a pool every host reads
+            lock_factory: app.lock_factory  # a lock store every host shares
+```
+
+`stateful: false`, without a `lock_factory`, drops both the state and the lock. `cache.app` keeps its items on the file
+system by default, and `lock.factory` takes the store the application gives the Lock component, such as `LOCK_DSN` in
+Symfony's recipe: when the workers of the schedule run on several hosts, give them a pool and a lock store they share,
+such as Redis or a database, or each host keeps a state and a lock of its own. A lock only keeps two workers from
+sending the same run: a message Messenger delivers again after a failure still reaches the handler a second time.
 
 ## The deliveries
 
