@@ -8,6 +8,8 @@
 | `phil/svg-chart` | `^0.1.1` | The SVG images of the charts, and their PNG images through its rasterizer. |
 | `symfony/config`, `symfony/dependency-injection` | `^8.2` | The bundle and its configuration. |
 | `symfony/service-contracts` | `^3.6` | The locators of the sources, reports, formats and deliveries. |
+| `symfony/translation` | `^8.2` | The headings of the training reports in the reader's language; the `LocaleSwitcher`, whose locale the `Metric` and `Chart` components follow, and which gives the page its locale back after a sub-request. |
+| `symfony/translation-contracts` | `^3.8` | The current locale of the `Metric` and `Chart` components, read from the `LocaleSwitcher`. |
 | `psr/clock`, `psr/event-dispatcher` | `^1.0` | The moment the periods are counted from; `ReportExported`. |
 
 Each of these is used when it is installed:
