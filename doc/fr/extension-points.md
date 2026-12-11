@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=10937e9bf6e9c53e80e681344ebeb397a5e27793e746748207d2ce2d67525507 -->
+<!-- phil-dev source-sha256=ba5a6fd5b0cb96fc3b94960f49780eaa4c1bfd38cebb8ba3144aaa81d53ae7ea -->
 # Points d'extension
 
 Chaque port se trouve dans `Phil\ReportingBundle\Application\Contract`. Jusqu'à la première version, chacun peut encore
@@ -120,6 +120,23 @@ identifiant. Un magasin d'exports lit le fichier depuis un `ReportStream` et le 
 que l'appelant ferme ; `ReportStream::of()` enveloppe ce que renvoie `fopen()`. Un magasin qui ne peut pas écrire un
 fichier en entier lève `ExportFailed` et ne garde rien : la tâche reste, pour que Messenger réessaie.
 `ReportStream::close()` lève `ExportFailed` quand le flux ne peut pas être vidé et fermé.
+
+## `ScheduledRunLog`
+
+L'exécution pour laquelle chaque planification a mis son rapport en file la dernière fois : sa période et le moment de
+son échéance. Faites-en un alias vers un
+service de l'application quand les *workers* de la planification tournent sur des machines qui ne partagent aucun
+répertoire :
+
+```yaml
+services:
+    Phil\ReportingBundle\Application\Contract\ScheduledRunLog: '@app.reporting.scheduled_runs'
+```
+
+`claim()` note l'exécution et dit si elle n'était pas déjà la dernière de la planification, de façon atomique : de deux
+*workers* qui réservent la même exécution, un seul reçoit `true`. `release()` oublie l'exécution seulement quand elle
+est encore la dernière de la planification. Une exécution sans échéance, envoyée à la main, se distingue par sa seule
+période.
 
 ## Le rasterizer
 

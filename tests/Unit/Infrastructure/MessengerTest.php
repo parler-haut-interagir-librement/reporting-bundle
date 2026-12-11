@@ -17,10 +17,12 @@ use Phil\ReportingBundle\Application\Report\Schedules;
 use Phil\ReportingBundle\Application\Report\StoredExport;
 use Phil\ReportingBundle\Infrastructure\Memory\InMemoryExportStore;
 use Phil\ReportingBundle\Infrastructure\Memory\InMemoryJobStore;
+use Phil\ReportingBundle\Infrastructure\Memory\InMemoryScheduledRunLog;
 use Phil\ReportingBundle\Infrastructure\Messenger\ReportQueue;
 use Phil\ReportingBundle\Infrastructure\Messenger\RunReportHandler;
 use Phil\ReportingBundle\Infrastructure\Messenger\RunScheduledReportHandler;
 use Phil\ReportingBundle\Infrastructure\Scheduler\ReportScheduleProvider;
+use Phil\ReportingBundle\Infrastructure\Scheduler\ScheduledReportRuns;
 use Phil\ReportingBundle\Tests\Unit\Fixture\RecordingDelivery;
 use Phil\ReportingBundle\Tests\Unit\Fixture\Reporting;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -39,6 +41,7 @@ use Symfony\Component\Scheduler\Trigger\PeriodicalTrigger;
 #[CoversClass(RunReportHandler::class)]
 #[CoversClass(RunScheduledReportHandler::class)]
 #[CoversClass(ReportScheduleProvider::class)]
+#[CoversClass(ScheduledReportRuns::class)]
 final class MessengerTest extends TestCase
 {
     public function testAQueuedReportCarriesItsIdentifierOnly(): void
@@ -168,6 +171,70 @@ final class MessengerTest extends TestCase
         self::assertEquals($schedules->job('monthly'), $jobs->find($jobs->ids()[0]));
     }
 
+    public function testAPeriodAlreadyQueuedIsNotQueuedAgain(): void
+    {
+        $jobs = new InMemoryJobStore();
+        $bus = $this->bus();
+        $runs = new InMemoryScheduledRunLog();
+        $schedules = Schedules::fromConfig(['monthly' => ['report' => 'sales', 'format' => 'csv', 'every' => '1 month', 'from' => null, 'period' => 'last_month', 'delivery' => 'mail', 'recipients' => ['ada@example.com'], 'parameters' => []]], Reporting::periods());
+        $handler = new RunScheduledReportHandler($schedules, new ReportQueue($jobs, $bus), $runs);
+
+        $handler(new RunScheduledReport('monthly'));
+        $handler(new RunScheduledReport('monthly'));
+
+        self::assertCount(1, $jobs->ids());
+        self::assertCount(1, $bus->messages);
+        self::assertFalse($runs->claim('monthly', $schedules->job('monthly')->request->period));
+    }
+
+    public function testEachRunOfAScheduleMoreFrequentThanItsPeriodIsQueuedOnce(): void
+    {
+        $jobs = new InMemoryJobStore();
+        $bus = $this->bus();
+        $schedules = Schedules::fromConfig(['hourly' => ['report' => 'sales', 'format' => 'csv', 'every' => '1 hour', 'from' => null, 'period' => 'today', 'delivery' => null, 'recipients' => [], 'parameters' => []]], Reporting::periods());
+        $handler = new RunScheduledReportHandler($schedules, new ReportQueue($jobs, $bus), new InMemoryScheduledRunLog());
+
+        $handler(new RunScheduledReport('hourly', new DateTimeImmutable('2026-03-10 10:00 UTC')));
+        $handler(new RunScheduledReport('hourly', new DateTimeImmutable('2026-03-10 10:00 UTC')));
+        $handler(new RunScheduledReport('hourly', new DateTimeImmutable('2026-03-10 11:00 UTC')));
+
+        self::assertCount(2, $jobs->ids());
+        self::assertCount(2, $bus->messages);
+    }
+
+    public function testAJobThatCannotBeQueuedReleasesItsPeriod(): void
+    {
+        $runs = new InMemoryScheduledRunLog();
+        $schedules = Schedules::fromConfig(['monthly' => ['report' => 'sales', 'format' => 'csv', 'every' => '1 month', 'from' => null, 'period' => 'last_month', 'delivery' => 'mail', 'recipients' => ['ada@example.com'], 'parameters' => []]], Reporting::periods());
+        $failure = new RuntimeException('The transport is out of reach.');
+        $bus = new readonly class($failure) implements MessageBusInterface {
+            public function __construct(private RuntimeException $failure)
+            {
+            }
+
+            public function dispatch(object $message, array $stamps = []): Envelope
+            {
+                throw $this->failure;
+            }
+        };
+
+        try {
+            new RunScheduledReportHandler($schedules, new ReportQueue(new InMemoryJobStore(), $bus), $runs)(new RunScheduledReport('monthly', new DateTimeImmutable('2026-03-01 06:00 UTC')));
+            self::fail('Queued.');
+        } catch (RuntimeException $runtimeException) {
+            self::assertSame($failure, $runtimeException);
+        }
+
+        self::assertTrue($runs->claim('monthly', $schedules->job('monthly')->request->period, new DateTimeImmutable('2026-03-01 06:00 UTC')));
+
+        try {
+            new RunScheduledReportHandler($schedules, new ReportQueue(new InMemoryJobStore(), $bus))(new RunScheduledReport('monthly'));
+            self::fail('Queued without a run log.');
+        } catch (RuntimeException $runtimeException) {
+            self::assertSame($failure, $runtimeException);
+        }
+    }
+
     public function testTheSchedule(): void
     {
         $schedules = Schedules::fromConfig([
@@ -180,7 +247,9 @@ final class MessengerTest extends TestCase
         self::assertSame('phil_reporting', ReportScheduleProvider::NAME);
         self::assertCount(2, $messages);
         self::assertInstanceOf(PeriodicalTrigger::class, $messages[0]->getTrigger());
-        self::assertEquals([new RunScheduledReport('monthly')], iterator_to_array($messages[0]->getProvider()->getMessages(new MessageContext('s', 'i', $messages[0]->getTrigger(), new DateTimeImmutable()))));
+        $due = new DateTimeImmutable('2026-12-01 06:00:00');
+        self::assertEquals([new RunScheduledReport('monthly', $due)], iterator_to_array($messages[0]->getProvider()->getMessages(new MessageContext('s', 'i', $messages[0]->getTrigger(), $due))));
+        self::assertSame(['monthly', 'daily'], [$messages[0]->getProvider()->getId(), $messages[1]->getProvider()->getId()]);
         self::assertSame('2026-11-01 06:00:00', $messages[0]->getTrigger()->getNextRunDate(new DateTimeImmutable('2026-10-15 00:00:00'))?->format('Y-m-d H:i:s'));
         self::assertSame(['every 1 month', 'every 1 day'], [(string) $messages[0]->getTrigger(), (string) $messages[1]->getTrigger()]);
         self::assertSame([], new ReportScheduleProvider(Schedules::fromConfig([], Reporting::periods()))->getSchedule()->getRecurringMessages());

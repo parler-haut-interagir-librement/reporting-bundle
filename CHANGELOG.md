@@ -1,8 +1,33 @@
 # Changelog
 
+[Français](CHANGELOG.fr.md)
+
 All notable changes to `phil/reporting-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
+
+## 0.4.0-alpha - 2026-12-11
+
+### Security
+
+- Requires Symfony UX 3.9 (`symfony/stimulus-bundle`, `symfony/ux-live-component`, `symfony/ux-twig-component`), for its
+  hardening of the requests the components answer; earlier versions are no longer accepted, even where they are
+  optional: the conflict rises from 3.8.1 to 3.9.
+- Refuses `easycorp/easyadmin-bundle` before 5.11 when it is installed, 5.11 escaping the formatted value of
+  `ColorField` in its `title` attribute and bounding the page number of an index; the advisories fixed in 5.10.1 and
+  5.10.2 (GHSA-c5xv-2j99-45jj, GHSA-79rr-99xc-qph7, GHSA-h56q-w6ch-5948, GHSA-mfxg-4563-r7p4, GHSA-h72x-jh3r-wmqj) stay
+  excluded.
+
+### Added
+
+- A schedule queues the report of a run once, however many times the run is delivered — two workers without a shared
+  lock, a message Messenger delivers again. `RunScheduledReport` carries the moment the run was due, which Symfony
+  Scheduler gives. `RunScheduledReportHandler` claims the run — the schedule's period and that moment — in
+  `ScheduledRunLog`, the new port, before it queues the job, does nothing for a run already claimed, and releases it
+  when the job cannot be queued, so that the retry queues it. `DirectoryScheduledRunLog` keeps the last run of each
+  schedule in a file of its own under `runs/` of the `directory` store, under an exclusive lock;
+  `InMemoryScheduledRunLog` keeps it for the `memory` store. A schedule more frequent than its period, such as
+  `every: 1 hour` over `period: today`, delivers one report per run. See [Reports](doc/reports.md#one-report-per-run).
 
 ## 0.3.1-alpha - 2026-12-02
 
