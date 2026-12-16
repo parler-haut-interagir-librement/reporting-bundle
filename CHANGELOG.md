@@ -6,6 +6,19 @@ All notable changes to `phil/reporting-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.4.2-alpha - 2026-12-16
+
+### Security
+
+- `DirectoryScheduledRunLog` no longer writes the run of a schedule through a link: `fopen()` followed a symbolic link,
+  creating its target, and a hard link shares its target, so that a link planted in the directory while it was open to
+  other users had the run written to a file out of the directory. A schedule's file that is a symbolic or hard link, or
+  anything but a regular file, is now refused before it is opened, with a `RuntimeException`.
+- Refuses `symfony/ux-live-component` before 3.9.1 when installed: the security releases of Symfony UX of 2026-12-16 fix
+  the advisories on the earlier versions, which are no longer accepted. The advisories fixed:
+  `symfony/ux-live-component` `CVE-2026-152708`, `CVE-2026-152709`, `CVE-2026-152722`, `CVE-2026-152727`,
+  `CVE-2026-152733`, `CVE-2026-152734` and `CVE-2026-153407`.
+
 ## 0.4.1-alpha - 2026-12-15
 
 ### Security

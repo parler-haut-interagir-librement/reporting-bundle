@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=ed3811dad2587cd0493d045af1eceae4e55eef49a0eb03e75800b21aeefbc573 -->
+<!-- phil-dev source-sha256=a06ac13e5e369262b1fa82e0fe1c54486cb5758b4220421faa1087e423b906db -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,20 @@
 Tous les changements notables de `phil/reporting-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.4.2-alpha - 2026-12-16
+
+### Sécurité
+
+- `DirectoryScheduledRunLog` n'écrit plus l'exécution d'une planification à travers un lien : `fopen()` suivait un lien
+  symbolique, en créant sa cible, et un lien physique partage sa cible, si bien qu'un lien déposé dans le répertoire
+  pendant qu'il était ouvert à d'autres utilisateurs faisait écrire l'exécution dans un fichier hors du répertoire. Le
+  fichier d'une planification qui est un lien symbolique ou physique, ou autre chose qu'un fichier ordinaire, est
+  désormais refusé avant d'être ouvert, par une `RuntimeException`.
+- Refuse `symfony/ux-live-component` avant la 3.9.1 quand il est installé : les versions de sécurité de Symfony UX du
+  2026-12-16 corrigent les avis sur les versions antérieures, qui ne sont plus acceptées. Les avis corrigés :
+  `symfony/ux-live-component` `CVE-2026-152708`, `CVE-2026-152709`, `CVE-2026-152722`, `CVE-2026-152727`,
+  `CVE-2026-152733`, `CVE-2026-152734` et `CVE-2026-153407`.
 
 ## 0.4.1-alpha - 2026-12-15
 
