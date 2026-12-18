@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=a06ac13e5e369262b1fa82e0fe1c54486cb5758b4220421faa1087e423b906db -->
+<!-- phil-dev source-sha256=f17307fafce28129cd4fb2fc7929c9cde534660469c13b7d365668661c95f039 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,19 @@
 Tous les changements notables de `phil/reporting-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.4.3-alpha - 2026-12-18
+
+### Sécurité
+
+- Refuse `symfony/http-foundation`, `symfony/mailer`, `symfony/mime` et `symfony/security-core` avant la 8.2.2 quand ils
+  sont installés : le paquet s'en sert à l'exécution quand l'application les a, et les versions de sécurité de Symfony
+  du 2026-12-16 corrigent les avis sur les versions antérieures, qui ne sont plus acceptées. Les avis corrigés :
+  `symfony/http-foundation` `CVE-2026-149603` (élevé), `CVE-2026-149628` (élevé), `CVE-2026-151726` (élevé),
+  `CVE-2026-149601`, `CVE-2026-149602`, `CVE-2026-149622`, `CVE-2026-151222` et `CVE-2026-150267` ; `symfony/mailer`
+  `CVE-2026-149610` et `CVE-2026-151733` ; `symfony/mime` `CVE-2026-149604` (élevé), `CVE-2026-149605` (élevé),
+  `CVE-2026-149606` (élevé), `CVE-2026-149607` et `CVE-2026-149608` ; `symfony/security-core` `CVE-2026-149612`,
+  `CVE-2026-151742` et `CVE-2026-149627`.
 
 ## 0.4.2-alpha - 2026-12-16
 

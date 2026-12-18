@@ -57,11 +57,15 @@
         "symfony/twig-bridge": "^8.2",
         "symfony/twig-bundle": "^8.2",
         "symfony/ux-live-component": "^3.9.1",
-        "symfony/ux-twig-component": "^3.9",
+        "symfony/ux-twig-component": "^3.9.1",
         "twig/twig": "^3.31.1"
     },
     "conflict": {
         "easycorp/easyadmin-bundle": "<5.11.2",
+        "symfony/http-foundation": "<8.2.2",
+        "symfony/mailer": "<8.2.2",
+        "symfony/mime": "<8.2.2",
+        "symfony/security-core": "<8.2.2",
         "symfony/ux-live-component": "<3.9.1"
     },
     "suggest": {
