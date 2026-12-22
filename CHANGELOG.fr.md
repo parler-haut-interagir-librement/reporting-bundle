@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=f17307fafce28129cd4fb2fc7929c9cde534660469c13b7d365668661c95f039 -->
+<!-- phil-dev source-sha256=586c3bff19592b8cd4d0775ecbd79bee79850697a86f194a481df7939a6e5dba -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,19 @@
 Tous les changements notables de `phil/reporting-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.4.4-alpha - 2026-12-22
+
+### Corrigé
+
+- Le dernier jour d'une période est juste autour d'un changement d'heure, quand l'horloge est dans un fuseau qui en a
+  un : l'écart était d'une heure.
+
+### Sécurité
+
+- Refuse `twig/twig` avant la 3.32.1 quand il est installé : la version de sécurité de Twig du 2026-12-21 corrige les
+  avis sur les versions antérieures, qui ne sont plus acceptées. Les avis corrigés : `CVE-2026-156287` (élevé),
+  `CVE-2026-156288`, `CVE-2026-156285` et `CVE-2026-156286`.
 
 ## 0.4.3-alpha - 2026-12-18
 
