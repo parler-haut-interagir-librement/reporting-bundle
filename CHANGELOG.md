@@ -6,6 +6,13 @@ All notable changes to `phil/reporting-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.4.6-alpha - 2027-01-01
+
+### Fixed
+
+- The stylesheet read five sizes `phil/ux-css` does not declare, and so ignored the scale of the site. It reads the
+  declared ones: `--phil-space-lg`, `--phil-space-md`, `--phil-space-xs`, `--phil-radius-md` and `--phil-text-sm`.
+
 ## 0.4.5-alpha - 2026-12-26
 
 ### Security
